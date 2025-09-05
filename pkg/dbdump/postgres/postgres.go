@@ -68,32 +68,21 @@ func (d Dump) Exec(ctx context.Context) error {
 		envs = append(envs, "PGPASSWORD="+d.Password)
 	}
 
+	// Add flags to compresses the output
+	flags = append(flags, "-Fc")
+	flags = append(flags, "-f"+d.DumpName)
+
 	cmd = exec.CommandContext(ctx, "pg_dump", flags...)
 	cmd.Env = envs
-	cmd.Stdout = os.Stdout
-
-	// Use a pipe to gzip the output
-	gzipCmd := exec.CommandContext(ctx, "gzip")
-	gzipCmd.Stdin, _ = cmd.StdoutPipe()
-	gzipCmd.Stdout = os.Stdout
-	gzipCmd.Stderr = os.Stderr
 
 	trace(cmd)
+
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("failed to start pg_dump: %w", err)
 	}
 
-	trace(gzipCmd)
-	if err := gzipCmd.Start(); err != nil {
-		return fmt.Errorf("failed to start gzip: %w", err)
-	}
-
 	if err := cmd.Wait(); err != nil {
 		return fmt.Errorf("pg_dump failed: %w", err)
-	}
-
-	if err := gzipCmd.Wait(); err != nil {
-		return fmt.Errorf("gzip failed: %w", err)
 	}
 
 	return nil
